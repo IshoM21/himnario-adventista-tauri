@@ -114,16 +114,21 @@ const MODE_HINT: Record<BackgroundMode, MessageKey> = {
 export function BackgroundSettings({ appearance: a, library, catalog, onChange }: Props) {
   const [hymnQuery, setHymnQuery] = useState("");
   const [hymnChoice, setHymnChoice] = useState<string>("");
+  const [showAll, setShowAll] = useState(false);
   const sections: SectionDef[] = library.sections;
 
   const countFor = (level: string, id: string) =>
     library.images.filter((image) => image.target.level === level && (image.target.section === id || image.target.subsection === id)).length;
   const resolveFor = (number: number, id = padNumber(number)) => resolveBackground(a, { id, number }, library);
 
+  // Las imágenes de sección y subsección ya se usan solas en esos modos: como
+  // predeterminado se ofrecen la general y los integrados; las demás, a pedido.
+  const sectionImages = useMemo(() => library.images.filter((image) => image.target.level !== "general"), [library]);
   const defaults = useMemo(() => {
     const general = library.images.filter((image) => image.target.level === "general");
-    return [...general, ...library.images.filter((image) => image.target.level !== "general"), ...BACKGROUNDS, customColorBackground(a.customColor)];
-  }, [library, a.customColor]);
+    const chosen = sectionImages.filter((image) => image.id === a.backgroundId);
+    return [...general, ...chosen, ...BACKGROUNDS, customColorBackground(a.customColor)];
+  }, [library, sectionImages, a.backgroundId, a.customColor]);
   const defaultActive = (id: string) =>
     a.backgroundId === id || (a.backgroundId === GENERAL_ID && id === library.images.find((image) => image.target.level === "general")?.id);
 
@@ -161,6 +166,23 @@ export function BackgroundSettings({ appearance: a, library, catalog, onChange }
           />
         ))}
       </div>
+      {sectionImages.length ? (
+        <button type="button" className="button button--ghost bg-show-all" aria-expanded={showAll} onClick={() => setShowAll((value) => !value)}>
+          {showAll ? t("bgHideSectionImages") : t("bgShowSectionImages", { count: sectionImages.length })}
+        </button>
+      ) : null}
+      {showAll ? (
+        <div className="swatches">
+          {sectionImages.map((background) => (
+            <Swatch
+              key={background.id}
+              background={background}
+              active={a.backgroundId === background.id}
+              onClick={() => onChange({ backgroundId: background.id })}
+            />
+          ))}
+        </div>
+      ) : null}
       {a.backgroundId === CUSTOM_COLOR_ID ? (
         <label className="field">
           <span className="field__label">{t("customColor")}</span>

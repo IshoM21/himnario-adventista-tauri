@@ -183,6 +183,8 @@ export const es = {
   bgAutoDefault: "Automático (predeterminado)",
   bgAutoSection: "Automático (el de su sección)",
   bgSubsectionCount: "{count} subsecciones",
+  bgShowSectionImages: "Ver también las imágenes de secciones ({count})",
+  bgHideSectionImages: "Ocultar las imágenes de secciones",
   bgHymnNumber: "Número",
   bgHymnNotFound: "No existe ese himno",
   bgChoose: "Elegir fondo…",

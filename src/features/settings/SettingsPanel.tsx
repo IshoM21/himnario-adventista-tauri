@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { t } from "../../i18n";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { t, type MessageKey } from "../../i18n";
 import { centerOf, switchTheme } from "../../lib/theme";
 import { AudioOutputSettings } from "./AudioOutputSettings";
 import { ipc } from "../../lib/ipc";
@@ -98,11 +98,26 @@ function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (val
 
 const percent = (value: number) => `${Math.round(value * 1000) / 10} %`;
 
-export type SettingsSection = "interface" | "text" | "background" | "audio" | "projection";
+export type SettingsSection = "interface" | "text" | "background" | "audio" | "projection" | "about";
+
+const TABS: { id: SettingsSection; label: MessageKey }[] = [
+  { id: "interface", label: "sectionInterface" },
+  { id: "text", label: "sectionText" },
+  { id: "background", label: "sectionBackground" },
+  { id: "audio", label: "sectionAudio" },
+  { id: "projection", label: "sectionProjection" },
+  { id: "about", label: "sectionAbout" },
+];
+
+/** Pestañas que cambian la proyección: solo en ellas se muestra la vista previa. */
+const PREVIEW_TABS: SettingsSection[] = ["text", "background"];
+
+/** Última pestaña vista: el panel vuelve a ella al reabrirse (mientras la app siga abierta). */
+let lastTab: SettingsSection = "interface";
 
 interface SettingsPanelProps {
   catalog: CatalogSummary | null;
-  /** Sección a la que se desplaza al abrir (accesos rápidos del reproductor). */
+  /** Pestaña que se abre (accesos rápidos del reproductor); si no, la última vista. */
   section?: SettingsSection;
   onClose: () => void;
 }
@@ -117,6 +132,9 @@ export function SettingsPanel({ catalog, section, onClose }: SettingsPanelProps)
   const library = useAppStore((s) => s.library);
   const [draft, setDraft] = useState<Settings | null>(saved);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [tab, setTab] = useState<SettingsSection>(section ?? lastTab);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const tabRefs = useRef<Partial<Record<SettingsSection, HTMLButtonElement | null>>>({});
   const timer = useRef(0);
   const panelRef = useRef<HTMLDivElement>(null);
 
@@ -159,7 +177,6 @@ export function SettingsPanel({ catalog, section, onClose }: SettingsPanelProps)
   persistRef.current = persist;
   useEffect(() => {
     panelRef.current?.focus();
-    if (section) document.getElementById(`settings-${section}`)?.scrollIntoView({ block: "start" });
     return () => {
       window.clearTimeout(timer.current);
       if (pending.current && draftRef.current) persistRef.current(draftRef.current);
@@ -181,6 +198,22 @@ export function SettingsPanel({ catalog, section, onClose }: SettingsPanelProps)
 
   if (!draft) return null;
   const a = draft.appearance;
+
+  const openTab = (next: SettingsSection) => {
+    lastTab = next;
+    setTab(next);
+    bodyRef.current?.scrollTo({ top: 0 });
+  };
+  // ← → recorren las pestañas (patrón de pestañas accesible).
+  const onTabKey = (event: KeyboardEvent<HTMLButtonElement>) => {
+    const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+    if (!step) return;
+    event.preventDefault();
+    const index = TABS.findIndex((entry) => entry.id === tab);
+    const next = TABS[(index + step + TABS.length) % TABS.length].id;
+    openTab(next);
+    tabRefs.current[next]?.focus();
+  };
 
   const reset = async () => {
     window.clearTimeout(timer.current);
@@ -216,15 +249,36 @@ export function SettingsPanel({ catalog, section, onClose }: SettingsPanelProps)
           </button>
         </header>
 
-        <div className="drawer__preview">
-          {previewView ? (
-            <ScaledStage view={previewView} appearance={a} width={projection?.width ?? 1920} height={projection?.height ?? 1080} />
-          ) : null}
+        <div className="drawer__tabs" role="tablist" aria-label={t("settings")}>
+          {TABS.map((entry) => (
+            <button
+              key={entry.id}
+              ref={(element) => {
+                tabRefs.current[entry.id] = element;
+              }}
+              type="button"
+              role="tab"
+              id={`settings-tab-${entry.id}`}
+              aria-selected={tab === entry.id}
+              aria-controls="settings-panel"
+              tabIndex={tab === entry.id ? 0 : -1}
+              className={`drawer__tab${tab === entry.id ? " is-active" : ""}`}
+              onClick={() => openTab(entry.id)}
+              onKeyDown={onTabKey}
+            >
+              {t(entry.label)}
+            </button>
+          ))}
         </div>
 
-        <div className="drawer__body">
-          <section id="settings-interface">
-            <h3>{t("sectionInterface")}</h3>
+        {previewView && PREVIEW_TABS.includes(tab) ? (
+          <div className="drawer__preview">
+            <ScaledStage view={previewView} appearance={a} width={projection?.width ?? 1920} height={projection?.height ?? 1080} />
+          </div>
+        ) : null}
+
+        <div className="drawer__body" ref={bodyRef} id="settings-panel" role="tabpanel" aria-labelledby={`settings-tab-${tab}`}>
+          <section id="settings-interface" hidden={tab !== "interface"}>
             <Field label={t("theme")} hint={t("themeHint")}>
               <div className="segmented segmented--compact" role="radiogroup" aria-label={t("theme")}>
                 {(["dark", "light"] as const).map((theme) => (
@@ -252,8 +306,7 @@ export function SettingsPanel({ catalog, section, onClose }: SettingsPanelProps)
             <p className="field__hint field__hint--block">{t("alwaysOnTopCompactHint")}</p>
           </section>
 
-          <section id="settings-text">
-            <h3>{t("sectionText")}</h3>
+          <section id="settings-text" hidden={tab !== "text"}>
             <Field label={t("fontFamily")}>
               <select value={a.fontFamily} onChange={(e) => appearance({ fontFamily: e.target.value as AppearanceSettings["fontFamily"] })}>
                 <option value="sans">{t("fontSans")}</option>
@@ -333,16 +386,14 @@ export function SettingsPanel({ catalog, section, onClose }: SettingsPanelProps)
             </div>
           </section>
 
-          <section id="settings-background">
-            <h3>{t("sectionBackground")}</h3>
+          <section id="settings-background" hidden={tab !== "background"}>
             <BackgroundSettings appearance={a} library={library} catalog={catalog} onChange={appearance} />
             <Field label={t("overlay")}>
               <Range value={a.overlay} min={0} max={0.8} step={0.05} format={(v) => `${Math.round(v * 100)} %`} onChange={(v) => appearance({ overlay: v })} />
             </Field>
           </section>
 
-          <section id="settings-audio">
-            <h3>{t("sectionAudio")}</h3>
+          <section id="settings-audio" hidden={tab !== "audio"}>
             <AudioOutputSettings
               value={draft.audio.output}
               onChange={(output) => update((s) => ({ ...s, audio: { ...s.audio, output } }))}
@@ -359,8 +410,7 @@ export function SettingsPanel({ catalog, section, onClose }: SettingsPanelProps)
             </Field>
           </section>
 
-          <section id="settings-projection">
-            <h3>{t("sectionProjection")}</h3>
+          <section id="settings-projection" hidden={tab !== "projection"}>
             <p className="field__hint">
               {t("savedMonitor")}: {draft.projection.monitor?.name ?? t("noSavedMonitor")}
             </p>
@@ -371,7 +421,7 @@ export function SettingsPanel({ catalog, section, onClose }: SettingsPanelProps)
             />
           </section>
 
-          <section>
+          <section hidden={tab !== "about"}>
             <h3>{t("shortcuts")}</h3>
             <dl className="shortcuts">
               <dt>Espacio</dt><dd>{t("kbPlay")}</dd>
@@ -388,7 +438,7 @@ export function SettingsPanel({ catalog, section, onClose }: SettingsPanelProps)
             </dl>
           </section>
 
-          <section>
+          <section hidden={tab !== "about"}>
             <h3>{t("sectionAbout")}</h3>
             <dl className="about">
               <dt>{t("version")}</dt>
