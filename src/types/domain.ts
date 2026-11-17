@@ -138,6 +138,8 @@ export interface PlaybackState {
   audioDevice: string | null;
   /** Salida configurada que no está disponible (sin audio hasta que vuelva). */
   audioMissing: string | null;
+  /** La salida aún se está abriendo (arranque del programa). */
+  audioOpening: boolean;
   notice: string | null;
   /** Pista elegida (pegajosa) para los himnos que se pongan al aire. */
   selectedTrack: TrackKind;

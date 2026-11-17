@@ -7,7 +7,8 @@ use std::{
     path::{Path, PathBuf},
     sync::{
         atomic::{AtomicBool, Ordering},
-        mpsc, Arc,
+        mpsc::{self, RecvTimeoutError},
+        Arc,
     },
     thread,
     time::{Duration, Instant},
@@ -18,6 +19,13 @@ type FileDecoder = Decoder<BufReader<File>>;
 /// Mientras una salida no se puede abrir, los reintentos se registran como
 /// máximo con esta frecuencia para no llenar el log durante horas.
 const FAILURE_LOG_INTERVAL: Duration = Duration::from_secs(30);
+
+/// Plazo para abrir una salida durante el uso normal.
+const OPEN_TIMEOUT: Duration = Duration::from_secs(3);
+
+/// Plazo al iniciar el programa: recién encendida la computadora, el servicio
+/// de audio puede tardar. La apertura no bloquea la ventana (va en segundo plano).
+const STARTUP_OPEN_TIMEOUT: Duration = Duration::from_secs(15);
 
 /// Salida de audio abierta. El `MixerDeviceSink` de rodio/cpal no es `Send`
 /// en todas las plataformas, así que vive en un hilo propio durante toda su
@@ -46,11 +54,59 @@ struct OpenReport {
 
 type ThreadResult = (Vec<OutputDevice>, Option<OutputDevice>, Result<(Mixer, OutputDevice, bool), OpenFailure>);
 
+/// Apertura en curso en el hilo de la salida.
+struct PendingOpen {
+    ready: mpsc::Receiver<ThreadResult>,
+    close: mpsc::Sender<()>,
+    failed: Arc<AtomicBool>,
+    deadline: Instant,
+    timeout: Duration,
+}
+
+impl PendingOpen {
+    /// Espera el resultado como máximo `wait` (sin pasar del plazo). Devuelve
+    /// la apertura sin cambios si todavía no termina.
+    fn poll(self, wait: Duration) -> Result<OpenReport, Self> {
+        let remaining = self.deadline.saturating_duration_since(Instant::now());
+        match self.ready.recv_timeout(wait.min(remaining)) {
+            Ok((infos, system_default, result)) => Ok(OpenReport {
+                devices: Some((infos, system_default)),
+                outcome: result.map(|(mixer, device, rebound)| {
+                    (Output { mixer, device, failed: self.failed, _close: self.close }, rebound)
+                }),
+            }),
+            Err(RecvTimeoutError::Timeout) if Instant::now() < self.deadline => Err(self),
+            Err(RecvTimeoutError::Timeout) => Ok(OpenReport::failed(format!(
+                "la salida de audio no respondió en {} s",
+                self.timeout.as_secs()
+            ))),
+            // El hilo terminó sin responder: hubo un error interno (queda en el log).
+            Err(RecvTimeoutError::Disconnected) => {
+                Ok(OpenReport::failed("error interno al consultar los dispositivos de audio".into()))
+            }
+        }
+    }
+}
+
+impl OpenReport {
+    fn failed(error: String) -> Self {
+        Self { devices: None, outcome: Err(OpenFailure::Thread(error)) }
+    }
+}
+
 impl Output {
     /// Abre exclusivamente la salida que indica `preference`. Si el
     /// dispositivo rechaza su formato predeterminado se prueban otros formatos
     /// del MISMO dispositivo (`open_sink_or_fallback`); jamás otro dispositivo.
     fn open(preference: &OutputPreference) -> OpenReport {
+        match Self::begin(preference, OPEN_TIMEOUT) {
+            Ok(pending) => pending.poll(OPEN_TIMEOUT).unwrap_or_else(|_| OpenReport::failed("sin respuesta".into())),
+            Err(report) => report,
+        }
+    }
+
+    /// Inicia la apertura en su hilo sin esperar el resultado.
+    fn begin(preference: &OutputPreference, timeout: Duration) -> Result<PendingOpen, OpenReport> {
         let failed = Arc::new(AtomicBool::new(false));
         let (ready_tx, ready_rx) = mpsc::channel::<ThreadResult>();
         let (close_tx, close_rx) = mpsc::channel::<()>();
@@ -98,23 +154,9 @@ impl Output {
             }
         });
         if let Err(error) = spawned {
-            return OpenReport {
-                devices: None,
-                outcome: Err(OpenFailure::Thread(format!("no se pudo iniciar el hilo de audio: {error}"))),
-            };
+            return Err(OpenReport::failed(format!("no se pudo iniciar el hilo de audio: {error}")));
         }
-        match ready_rx.recv_timeout(Duration::from_secs(3)) {
-            Ok((infos, system_default, result)) => OpenReport {
-                devices: Some((infos, system_default)),
-                outcome: result.map(|(mixer, device, rebound)| {
-                    (Output { mixer, device, failed, _close: close_tx }, rebound)
-                }),
-            },
-            Err(_) => OpenReport {
-                devices: None,
-                outcome: Err(OpenFailure::Thread("la salida de audio no respondió en 3 s".into())),
-            },
-        }
+        Ok(PendingOpen { ready: ready_rx, close: close_tx, failed, deadline: Instant::now() + timeout, timeout })
     }
 
     fn healthy(&self) -> bool {
@@ -125,6 +167,8 @@ impl Output {
 pub struct RodioBackend {
     preference: OutputPreference,
     output: Option<Output>,
+    /// Apertura inicial en segundo plano: la ventana no espera al audio.
+    pending: Option<PendingOpen>,
     player: Option<Player>,
     loaded_path: Option<PathBuf>,
     preloaded: Option<(PathBuf, FileDecoder)>,
@@ -142,13 +186,14 @@ pub struct RodioBackend {
 }
 
 impl RodioBackend {
-    /// Abre la salida configurada. Si no está disponible, el backend se crea
-    /// igualmente (la app sigue siendo usable para proyectar), avisa y la
-    /// sesión reintenta periódicamente.
+    /// Empieza a abrir la salida configurada en segundo plano y vuelve de
+    /// inmediato. Si no está disponible, el backend sigue siendo usable (para
+    /// proyectar), avisa y la sesión reintenta periódicamente.
     pub fn new(preference: OutputPreference) -> Self {
         let mut backend = Self {
             preference,
             output: None,
+            pending: None,
             player: None,
             loaded_path: None,
             preloaded: None,
@@ -161,8 +206,32 @@ impl RodioBackend {
             lost_logged: false,
         };
         log::info!("[AUDIO] Salida configurada en el Himnario: {}", backend.preference.describe());
-        backend.output = backend.try_open("inicio", true);
+        match Output::begin(&backend.preference, STARTUP_OPEN_TIMEOUT) {
+            Ok(pending) => backend.pending = Some(pending),
+            Err(report) => backend.output = backend.finish_open(report, "inicio", true, true),
+        }
         backend
+    }
+
+    /// Recoge la apertura inicial si ya terminó, esperando como máximo
+    /// `wait`. Devuelve `true` si quedó una salida abierta.
+    fn settle(&mut self, wait: Duration) -> bool {
+        let Some(pending) = self.pending.take() else {
+            return false;
+        };
+        match pending.poll(wait) {
+            Ok(report) => {
+                self.output = self.finish_open(report, "inicio", true, true);
+                if self.output.is_some() {
+                    log::info!("[AUDIO] Salida lista a los {} ms del arranque", crate::startup_ms());
+                }
+                self.output.is_some()
+            }
+            Err(pending) => {
+                self.pending = Some(pending);
+                false
+            }
+        }
     }
 
     fn open_decoder(path: &Path) -> Result<FileDecoder, String> {
@@ -190,6 +259,11 @@ impl RodioBackend {
             log::info!("[AUDIO] Intento de recuperación n.º {} ({})", self.failures + 1, self.preference.describe());
         }
         let report = Output::open(&self.preference);
+        self.finish_open(report, reason, verbose, log_attempt)
+    }
+
+    /// Registra el resultado de una apertura y lo aplica al estado.
+    fn finish_open(&mut self, report: OpenReport, reason: &str, verbose: bool, log_attempt: bool) -> Option<Output> {
         if let Some((infos, system_default)) = &report.devices {
             let changed = self.last_devices.as_ref() != Some(infos);
             if verbose || changed {
@@ -218,10 +292,14 @@ impl RodioBackend {
                 }
                 if rebound {
                     if let OutputPreference::Device { id, name } = &self.preference {
-                        log::warn!(
-                            "[AUDIO] «{name}» cambió de identificador ({id} → {}); se actualiza la configuración",
-                            output.device.id
-                        );
+                        if *id == output.device.id {
+                            log::info!("[AUDIO] Nombre actualizado: «{name}» → «{}»", output.device.name);
+                        } else {
+                            log::warn!(
+                                "[AUDIO] «{name}» cambió de identificador ({id} → {}); se actualiza la configuración",
+                                output.device.id
+                            );
+                        }
                     }
                     self.preference = OutputPreference::Device {
                         id: output.device.id.clone(),
@@ -299,9 +377,12 @@ impl AudioBackend for RodioBackend {
     }
 
     fn output_status(&self) -> OutputStatus {
+        if self.pending.is_some() {
+            return OutputStatus { opening: true, ..Default::default() };
+        }
         match self.output.as_ref().filter(|output| output.healthy()) {
-            Some(output) => OutputStatus { active: Some(output.device.name.clone()), missing: None },
-            None => OutputStatus { active: None, missing: Some(self.preference.display_name()) },
+            Some(output) => OutputStatus { active: Some(output.device.name.clone()), ..Default::default() },
+            None => OutputStatus { missing: Some(self.preference.display_name()), ..Default::default() },
         }
     }
 
@@ -322,6 +403,8 @@ impl AudioBackend for RodioBackend {
         // Validar y decodificar antes de soltar la pista actual: si el nuevo
         // archivo falla, lo que suena no se interrumpe.
         let decoder = self.take_decoder(path)?;
+        // Si el himno se elige mientras la salida aún abre, se espera a ella.
+        self.settle(STARTUP_OPEN_TIMEOUT);
         let output = self.output.as_ref().ok_or_else(|| {
             format!("La salida de audio «{}» no está disponible", self.preference.display_name())
         })?;
@@ -404,6 +487,9 @@ impl AudioBackend for RodioBackend {
     }
 
     fn maintain(&mut self, position: f64, playing: bool) -> bool {
+        if self.pending.is_some() {
+            return self.settle(Duration::ZERO);
+        }
         let healthy = self.output_available();
         if !healthy {
             if self.output.is_some() && !self.lost_logged {
@@ -454,6 +540,8 @@ impl AudioBackend for RodioBackend {
             preference.describe()
         );
         self.preference = preference;
+        // Una apertura inicial aún en curso queda descartada.
+        self.pending = None;
         self.failures = 0;
         self.last_failure_log = None;
         match self.try_open("cambio manual", true) {
@@ -475,6 +563,7 @@ impl AudioBackend for RodioBackend {
     }
 
     fn test_tone(&mut self) -> Result<(), String> {
+        self.settle(OPEN_TIMEOUT);
         let output = self
             .output
             .as_ref()

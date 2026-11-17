@@ -70,7 +70,9 @@ fn run(app: AppHandle) {
         let (snapshot, until_change, rebind) = {
             let mut session = state.session();
             let until_change = session.tick();
-            if last_output_check.elapsed() >= OUTPUT_CHECK_INTERVAL {
+            // Mientras abre la salida inicial se revisa en cada vuelta para
+            // mostrarla en cuanto esté lista.
+            if session.output_opening() || last_output_check.elapsed() >= OUTPUT_CHECK_INTERVAL {
                 last_output_check = Instant::now();
                 session.maintain_output();
             }

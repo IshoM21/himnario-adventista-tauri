@@ -17,6 +17,8 @@ pub struct OutputStatus {
     pub active: Option<String>,
     /// Salida configurada que no está disponible (sin audio hasta que vuelva).
     pub missing: Option<String>,
+    /// La salida aún se está abriendo (arranque del programa).
+    pub opening: bool,
 }
 
 pub trait AudioBackend: Send {
@@ -144,7 +146,7 @@ pub mod fake {
             self.volume = volume;
         }
         fn output_status(&self) -> OutputStatus {
-            OutputStatus { active: Some("Simulada".into()), missing: None }
+            OutputStatus { active: Some("Simulada".into()), ..Default::default() }
         }
         fn maintain(&mut self, _position: f64, _playing: bool) -> bool {
             false

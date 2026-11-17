@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Icon } from "../../components/Icon";
 import { t } from "../../i18n";
 import { ipc } from "../../lib/ipc";
-import { run, useAppStore } from "../../stores/appStore";
+import { getState, run, useAppStore } from "../../stores/appStore";
 import type { MonitorInfo, MonitorRef } from "../../types/domain";
 
 /** Misma lógica que `match_monitor` en Rust (nombre+posición, nombre único, geometría). */
@@ -13,6 +13,18 @@ export function matchMonitor(saved: MonitorRef | null | undefined, monitors: Mon
   const named = monitors.filter((m) => m.name === saved.name);
   if (named.length === 1) return named[0];
   return monitors.find((m) => m.x === saved.x && m.y === saved.y && m.width === saved.width && m.height === saved.height);
+}
+
+/** Monitor elegido en el botón de proyección (lo usa también el atajo). */
+let chosenMonitor = "";
+
+/** Atajo P / F6: presenta en el monitor elegido o cierra la proyección. */
+export function togglePresentation() {
+  if (getState().projection?.presenting) {
+    void run(() => ipc.hideProjection());
+  } else if (chosenMonitor) {
+    void run(() => ipc.present(chosenMonitor));
+  }
 }
 
 /**
@@ -39,6 +51,10 @@ export function ProjectButton() {
       matchMonitor(saved, monitors) ?? monitors.find((m) => m.id === suggested?.id) ?? monitors.find((m) => !m.primary) ?? monitors[0];
     setSelected(preferred?.id ?? "");
   }, [monitors, saved, suggested, selected]);
+
+  useEffect(() => {
+    chosenMonitor = selected;
+  }, [selected]);
 
   // Cierre del menú al hacer clic fuera o con Escape (sin afectar al resto).
   useEffect(() => {
@@ -83,7 +99,12 @@ export function ProjectButton() {
     <div className="project" ref={rootRef}>
       <div className={`project__split${presenting ? " is-live" : ""}`}>
         {presenting ? (
-          <button type="button" className="project__main" onClick={() => act(() => ipc.hideProjection())}>
+          <button
+            type="button"
+            className="project__main"
+            title={t("projectionShortcutTitle")}
+            onClick={() => act(() => ipc.hideProjection())}
+          >
             <i className="project__live-dot" aria-hidden="true" />
             {t("projectionClose")}
           </button>
@@ -92,6 +113,7 @@ export function ProjectButton() {
             type="button"
             className="project__main"
             disabled={!selected}
+            title={t("projectionShortcutTitle")}
             onClick={() => act(() => ipc.present(selected))}
           >
             <Icon name="monitor" />

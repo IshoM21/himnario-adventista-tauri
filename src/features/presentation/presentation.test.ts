@@ -64,6 +64,7 @@ function playback(patch: Partial<PlaybackState> = {}): PlaybackState {
     audioOutput: true,
     audioDevice: "Simulada",
     audioMissing: null,
+    audioOpening: false,
     notice: null,
     selectedTrack: "vocal",
     ...patch,

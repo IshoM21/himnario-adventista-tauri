@@ -26,7 +26,7 @@ pub struct Bootstrap {
 /// `get_projection_status`.
 #[tauri::command]
 pub fn get_bootstrap(window: tauri::WebviewWindow, app: AppHandle) -> Bootstrap {
-    log::info!("Arranque solicitado por la ventana {}", window.label());
+    log::info!("Arranque solicitado por la ventana {} ({} ms)", window.label(), crate::startup_ms());
     let state = app.state::<AppState>();
     let (snapshot, hymn) = {
         let session = state.session();

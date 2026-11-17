@@ -29,6 +29,7 @@ content/                catálogo, 613 documentos hymn.json y 1226 pistas de aud
 | L | Ocultar / mostrar letra (queda el fondo) |
 | T | Cambiar Cantado / Instrumental |
 | Inicio · S | Desde el inicio · Detener |
+| P · F6 | Presentar / cerrar proyección (F6 funciona también desde el buscador) |
 | 0–9, `/`, Ctrl/Cmd + K | Buscar |
 | Esc | Salir del buscador o de pantalla completa |
 
@@ -177,6 +178,7 @@ Formato: [docs/content-format.md](docs/content-format.md).
 | Suena por el proyector o la laptop | En Configuración → Audio elegir la mezcladora/bocinas como salida fija; el Himnario la usará aunque Windows cambie la predeterminada. Revisar también el Mezclador de volumen de Windows. |
 | La proyección no aparece | **Recuperar ventana**. Luego elegir el monitor y **Presentar**. |
 | La letra no coincide con el Instrumental | Algunas pistas instrumentales tienen otro arreglo (aviso "Duraciones diferentes" en el himno). |
+| Hay que abrirlo dos veces | Ya no debería pasar: la ventana aparece sin esperar al audio y una segunda apertura solo trae al frente la ventana existente. Si ocurre, revisar en el log las líneas `Arranque:` y `Error interno`. |
 | Configuración rara | Configuración → Información → Restablecer. Si el archivo se daña, la app lo respalda y usa valores predeterminados. |
 | Linux sin sonido | Instalar `libasound2`; con PipeWire, el paquete `pipewire-alsa`. |
 

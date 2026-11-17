@@ -49,6 +49,7 @@ const SAMPLE_PLAYBACK: PlaybackState = {
   audioOutput: true,
   audioDevice: null,
   audioMissing: null,
+  audioOpening: false,
   notice: null,
   selectedTrack: "vocal",
 };
@@ -381,6 +382,7 @@ export function SettingsPanel({ catalog, section, onClose }: SettingsPanelProps)
               <dt>T</dt><dd>{t("kbTrack")}</dd>
               <dt>Inicio</dt><dd>{t("kbRestart")}</dd>
               <dt>S</dt><dd>{t("kbStop")}</dd>
+              <dt>P · F6</dt><dd>{t("kbPresentation")}</dd>
               <dt>0–9 · / · Ctrl/Cmd + K</dt><dd>{t("kbSearch")}</dd>
               <dt>Esc</dt><dd>{t("kbEscape")}</dd>
             </dl>

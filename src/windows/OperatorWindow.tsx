@@ -3,6 +3,7 @@ import { HymnBrowser, type HymnBrowserHandle } from "../features/hymns/HymnBrows
 import { CompactView } from "../features/operator/CompactView";
 import { Notices, ThemeToggle, Toasts } from "../features/operator/OperatorChrome";
 import { StagePanel } from "../features/operator/StagePanel";
+import { togglePresentation } from "../features/projection/ProjectionControls";
 import { playbackShortcuts, useGlobalShortcuts } from "../features/operator/useShortcuts";
 import { TransportBar } from "../features/player/TransportBar";
 import { SettingsPanel, type SettingsSection } from "../features/settings/SettingsPanel";
@@ -70,6 +71,7 @@ export function OperatorWindow() {
     ...(settingsOpen ? {} : playbackShortcuts),
     onDigit: settingsOpen ? undefined : (digit) => browserRef.current?.focus(digit),
     onFocusSearch: settingsOpen ? undefined : () => browserRef.current?.focus(),
+    onPresentation: settingsOpen ? undefined : togglePresentation,
     onEscape: () => {
       if (settingsOpen) setSettingsOpen(false);
       else if (getState().projection?.presenting) void run(() => ipc.exitPresentation());

@@ -14,6 +14,7 @@ export interface ShortcutHandlers {
   onStop?: () => void;
   onDigit?: (digit: string) => void;
   onFocusSearch?: () => void;
+  onPresentation?: () => void;
   onEscape?: () => void;
 }
 
@@ -40,6 +41,12 @@ export function useGlobalShortcuts(handlers: ShortcutHandlers) {
       const h = ref.current;
       if (event.key === "Escape") {
         h.onEscape?.();
+        return;
+      }
+      // F6 no escribe nada: funciona también desde el buscador.
+      if (event.key === "F6" && !event.altKey && !event.ctrlKey && !event.metaKey && h.onPresentation) {
+        event.preventDefault();
+        h.onPresentation();
         return;
       }
       if (event.isComposing || isTyping(event.target)) return;
@@ -94,6 +101,8 @@ export function useGlobalShortcuts(handlers: ShortcutHandlers) {
             return h.onRestart;
           case "s":
             return h.onStop;
+          case "p":
+            return h.onPresentation;
           case "/":
             return h.onFocusSearch;
           default:

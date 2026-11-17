@@ -25,6 +25,9 @@ npm run test:all
 Marcar en cada sistema operativo y con el proyector real:
 
 - [ ] Instalar/copiar y abrir: audio detenido, proyección limpia, ningún himno sonando.
+- [ ] Recién encendida la computadora, abrir con un solo Enter: la ventana aparece en pocos segundos. En el log, `Arranque: ventana visible a los … ms` y luego `[AUDIO] Salida lista a los … ms`.
+- [ ] Con el programa abierto, abrirlo otra vez: no se abre otra copia; la ventana existente pasa al frente (también si estaba minimizada).
+- [ ] P y F6 presentan en el monitor elegido y, presentando, cierran la proyección. F6 funciona con el cursor en el buscador; P no (escribe la letra).
 - [ ] Buscar `001`, Enter: queda "Listo", no suena. Espacio: suena.
 - [ ] Buscar por título sin tildes (`jardin oracion`) y por letra (`sublime gracia`).
 - [ ] Play / Pausa varias veces.
@@ -55,7 +58,8 @@ Marcar en cada sistema operativo y con el proyector real:
 Durante todas estas pruebas, revisar las líneas `[AUDIO]` del log: deben
 decir qué se intentó abrir y por qué.
 
-- [ ] Configuración → Audio lista las salidas (Realtek, mezcladora, HDMI del proyector) y la predeterminada del sistema.
+- [ ] Configuración → Audio lista las salidas con el nombre completo de Windows (p. ej. "Altavoces (Realtek High Definition Audio)", no solo "Altavoces") y la predeterminada del sistema.
+- [ ] Con una salida fija elegida en la versión anterior (nombre corto): sigue sonando por ella y el log dice "Nombre actualizado".
 - [ ] Elegir la mezcladora con Windows en Realtek: suena por la mezcladora; aparece "Sonando por: …".
 - [ ] "Probar salida" con el himno detenido: suena el tono por la mezcladora. Con un himno sonando, el botón está deshabilitado.
 - [ ] Con la mezcladora fija, cambiar la predeterminada de Windows: el Himnario sigue en la mezcladora.

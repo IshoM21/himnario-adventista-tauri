@@ -77,6 +77,7 @@ export const es = {
   audioOutputTestTitle: "Suena un tono corto por la salida actual",
   audioOutputTestBusy: "Pause o detenga el himno para probar la salida",
   audioOutputLoading: "Buscando salidas…",
+  audioOutputOpening: "Preparando la salida de audio…",
   audioPlayingThrough: "Sonando por: {device}",
   trackUnavailable: "Pista no disponible en este himno",
 
@@ -123,6 +124,7 @@ export const es = {
   recentEmpty: "Aún no hay himnos recientes. Los que selecciones aparecerán aquí.",
   positionOf: "{position} de {total}",
   projectionClose: "Cerrar proyección",
+  projectionShortcutTitle: "Atajo: P o F6",
   projectionOptions: "Opciones de proyección",
   cuedBadge: "Preparado",
 
@@ -214,6 +216,7 @@ export const es = {
   kbTrack: "Cambiar Cantado / Instrumental",
   kbRestart: "Desde el inicio",
   kbStop: "Detener",
+  kbPresentation: "Presentar / cerrar proyección",
   kbSearch: "Buscar (también al escribir un número)",
   kbEscape: "Salir del buscador / de pantalla completa",
 

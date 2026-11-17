@@ -67,6 +67,8 @@ pub struct PlaybackSnapshot {
     pub audio_device: Option<String>,
     /// Salida configurada que no está disponible (sin audio hasta que vuelva).
     pub audio_missing: Option<String>,
+    /// La salida aún se está abriendo (arranque): no es una falla.
+    pub audio_opening: bool,
     /// Mensaje del último problema no fatal (p. ej. una pista dañada).
     pub notice: Option<String>,
     /// Pista elegida para los himnos que se pongan al aire.
@@ -88,6 +90,7 @@ impl PlaybackSnapshot {
             && self.audio_output == other.audio_output
             && self.audio_device == other.audio_device
             && self.audio_missing == other.audio_missing
+            && self.audio_opening == other.audio_opening
             && self.notice == other.notice
             && self.selected_track == other.selected_track
     }
@@ -523,6 +526,11 @@ impl<B: AudioBackend> Session<B> {
 
     /// Salida elegida en Configuración → Audio. Se aplica al instante sobre
     /// el mismo motor de audio, conservando el tiempo de lo que suena.
+    /// La salida inicial sigue abriéndose en segundo plano.
+    pub fn output_opening(&self) -> bool {
+        self.backend.output_status().opening
+    }
+
     pub fn set_output(&mut self, preference: OutputPreference) -> bool {
         let position = self.position();
         let playing = self.status == Status::Playing;
@@ -613,6 +621,7 @@ impl<B: AudioBackend> Session<B> {
             audio_output: self.backend.output_available(),
             audio_device: output.active,
             audio_missing: output.missing,
+            audio_opening: output.opening,
             notice: self.notice.clone(),
             selected_track: self.selected_track,
         }

@@ -24,12 +24,40 @@ use presentation::window::{self as projection_window, OPERATOR, PROJECTION};
 use state::{lock, AppPaths, AppState};
 use std::{
     path::{Path, PathBuf},
-    sync::{Arc, Mutex},
+    sync::{Arc, Mutex, OnceLock},
     thread,
-    time::Duration,
+    time::{Duration, Instant},
 };
 use tauri::{AppHandle, Manager, RunEvent, WindowEvent};
 use tauri_plugin_log::{RotationStrategy, Target, TargetKind, TimezoneStrategy};
+
+static STARTED: OnceLock<Instant> = OnceLock::new();
+
+/// Milisegundos desde que arrancó el proceso (para medir el arranque en el log).
+pub fn startup_ms() -> u128 {
+    STARTED.get().map_or(0, |started| started.elapsed().as_millis())
+}
+
+/// Un error interno (panic) en cualquier hilo queda en el log; sin esto, en
+/// Windows (sin consola) el programa podía cerrarse sin dejar rastro.
+fn log_panics() {
+    let default = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        let thread = thread::current();
+        log::error!("Error interno en el hilo «{}»: {info}", thread.name().unwrap_or("sin nombre"));
+        default(info);
+    }));
+}
+
+/// Abrir el programa otra vez no crea otra copia: trae al frente la ventana.
+fn focus_operator(app: &AppHandle) {
+    log::info!("Se abrió el programa otra vez: se trae al frente la ventana existente");
+    if let Some(operator) = app.get_webview_window(OPERATOR) {
+        let _ = operator.unminimize();
+        let _ = operator.show();
+        let _ = operator.set_focus();
+    }
+}
 
 fn log_plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
     let level = if cfg!(debug_assertions) {
@@ -93,6 +121,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         std::env::consts::ARCH
     );
     let (content, content_error) = open_content(app);
+    log::info!("Arranque: contenido listo a los {} ms", startup_ms());
     let settings_path = app
         .path()
         .app_config_dir()
@@ -155,6 +184,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         let _ = operator.show();
         let _ = operator.set_focus();
     }
+    log::info!("Arranque: ventana visible a los {} ms", startup_ms());
     playback::publisher::spawn_ticker(handle.clone());
     projection_window::spawn_monitor_watcher(handle.clone());
     #[cfg(debug_assertions)]
@@ -192,7 +222,11 @@ fn on_window_event(window: &tauri::Window, event: &WindowEvent) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    STARTED.get_or_init(Instant::now);
+    log_panics();
     let app = tauri::Builder::default()
+        // Debe registrarse primero: una segunda copia termina antes de crear ventanas.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| focus_operator(app)))
         .plugin(log_plugin())
         .setup(setup)
         .on_window_event(on_window_event)

@@ -22,10 +22,11 @@ interface AudioOutputSettingsProps {
 export function AudioOutputSettings({ value, onChange }: AudioOutputSettingsProps) {
   const [list, setList] = useState<AudioDevices | null>(null);
   const [loading, setLoading] = useState(false);
-  const { device, missing, playing } = useAppStore(
+  const { device, missing, opening, playing } = useAppStore(
     (s) => ({
       device: s.playback?.audioDevice ?? null,
       missing: s.playback?.audioMissing ?? null,
+      opening: s.playback?.audioOpening ?? false,
       playing: s.playback?.status === "playing",
     }),
     shallowEqual,
@@ -76,7 +77,13 @@ export function AudioOutputSettings({ value, onChange }: AudioOutputSettingsProp
       </label>
 
       <p className={`audio-output__status${missing ? " is-missing" : ""}`} role="status">
-        {missing ? t("audioMissing", { device: missing }) : device ? t("audioPlayingThrough", { device }) : null}
+        {missing
+          ? t("audioMissing", { device: missing })
+          : device
+            ? t("audioPlayingThrough", { device })
+            : opening
+              ? t("audioOutputOpening")
+              : null}
       </p>
 
       <div className="audio-output__actions">

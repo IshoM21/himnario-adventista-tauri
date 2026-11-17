@@ -59,8 +59,8 @@ impl std::fmt::Display for OutputDevice {
 pub enum Choice {
     Open {
         device: OutputDevice,
-        /// El dispositivo fijo se encontró por nombre con otro identificador:
-        /// hay que actualizar el guardado.
+        /// El dispositivo fijo se encontró con otro identificador (por
+        /// nombre) o cambió de nombre: hay que actualizar el guardado.
         rebound: bool,
     },
     /// La salida deseada no está disponible. Nunca se sustituye por otra.
@@ -79,7 +79,9 @@ pub fn choose(preference: &OutputPreference, devices: &[OutputDevice], system_de
         },
         OutputPreference::Device { id, name } => {
             if let Some(device) = devices.iter().find(|device| &device.id == id) {
-                return Choice::Open { device: device.clone(), rebound: false };
+                // Mismo dispositivo con otro nombre (p. ej. el nombre completo
+                // de Windows en lugar de «Altavoces»): se guarda el nuevo.
+                return Choice::Open { device: device.clone(), rebound: &device.name != name };
             }
             let mut same_name = devices.iter().filter(|device| &device.name == name);
             match (same_name.next(), same_name.next()) {
@@ -107,7 +109,41 @@ impl Scan {
     }
 }
 
+/// Nombre para el operador. En Windows, cpal da como nombre principal el
+/// genérico («Altavoces») y deja el que muestra Windows («Altavoces (Realtek
+/// High Definition Audio)») como primera línea extendida; si falta, se arma
+/// con el nombre del adaptador.
+fn display_name(name: &str, extended: Option<&str>, adapter: Option<&str>) -> String {
+    let name = name.trim();
+    if cfg!(windows) {
+        if let Some(full) = extended.map(str::trim).filter(|full| !full.is_empty()) {
+            return full.to_string();
+        }
+        if let Some(adapter) = adapter.map(str::trim).filter(|adapter| !adapter.is_empty() && !name.contains(adapter)) {
+            return format!("{name} ({adapter})");
+        }
+    }
+    name.to_string()
+}
+
+/// Ejecuta una consulta a cpal sin que un error interno de la librería (que
+/// en algunos casos aborta con `panic`, p. ej. si el servicio de audio de
+/// Windows aún no responde) cierre el hilo que la llama.
+fn guarded<T>(what: &str, query: impl FnOnce() -> T) -> Option<T> {
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(query)) {
+        Ok(value) => Some(value),
+        Err(_) => {
+            log::error!("[AUDIO] Error interno de la librería de audio al {what}");
+            None
+        }
+    }
+}
+
 pub fn describe_device(device: &cpal::Device) -> Option<OutputDevice> {
+    guarded("leer un dispositivo", || describe_device_unguarded(device)).flatten()
+}
+
+fn describe_device_unguarded(device: &cpal::Device) -> Option<OutputDevice> {
     let description = device.description().ok();
     if description
         .as_ref()
@@ -118,7 +154,13 @@ pub fn describe_device(device: &cpal::Device) -> Option<OutputDevice> {
     }
     let name = description
         .as_ref()
-        .map(|description| description.name().trim().to_string())
+        .map(|description| {
+            display_name(
+                description.name(),
+                description.extended().first().map(String::as_str),
+                description.driver(),
+            )
+        })
         .filter(|name| !name.is_empty())
         .unwrap_or_else(|| "Dispositivo sin nombre".into());
     // Sin identificador del sistema (plataformas que no lo ofrecen) se usa
@@ -146,7 +188,11 @@ fn is_technical(_device: &OutputDevice) -> bool {
 pub fn scan() -> Scan {
     let host = cpal::default_host();
     let mut devices: Vec<(OutputDevice, cpal::Device)> = Vec::new();
-    match host.output_devices() {
+    match guarded("listar las salidas", || host.output_devices()).unwrap_or_else(|| {
+        Err(cpal::DevicesError::BackendSpecific {
+            err: cpal::BackendSpecificError { description: "error interno".into() },
+        })
+    }) {
         Ok(list) => {
             for device in list {
                 let Some(info) = describe_device(&device) else { continue };
@@ -165,8 +211,8 @@ pub fn scan() -> Scan {
 /// Predeterminado actual del sistema. Es una consulta barata: se usa para
 /// detectar cuándo cambia.
 pub fn default_device() -> Option<OutputDevice> {
-    cpal::default_host()
-        .default_output_device()
+    guarded("consultar la salida predeterminada", || cpal::default_host().default_output_device())
+        .flatten()
         .and_then(|device| describe_device(&device))
 }
 
@@ -217,6 +263,28 @@ mod tests {
         let devices = vec![device("wasapi:{realtek}", "Speakers (Realtek)"), device("wasapi:{usb-port2}", "USB Audio CODEC")];
         let choice = choose(&fixed("wasapi:{usb}", "USB Audio CODEC"), &devices, Some(&devices[0]));
         assert_eq!(choice, Choice::Open { device: devices[1].clone(), rebound: true });
+    }
+
+    #[test]
+    fn renamed_device_updates_the_saved_name() {
+        let devices = vec![device("wasapi:{realtek}", "Altavoces (Realtek High Definition Audio)")];
+        let choice = choose(&fixed("wasapi:{realtek}", "Altavoces"), &devices, None);
+        assert_eq!(choice, Choice::Open { device: devices[0].clone(), rebound: true });
+    }
+
+    #[test]
+    fn windows_names_include_the_adapter() {
+        let full = display_name("Altavoces", Some("Altavoces (Realtek High Definition Audio)"), Some("Realtek High Definition Audio"));
+        let built = display_name("Altavoces", None, Some("Realtek High Definition Audio"));
+        let plain = display_name("EPSON PJ", None, None);
+        if cfg!(windows) {
+            assert_eq!(full, "Altavoces (Realtek High Definition Audio)");
+            assert_eq!(built, "Altavoces (Realtek High Definition Audio)");
+        } else {
+            assert_eq!(full, "Altavoces");
+            assert_eq!(built, "Altavoces");
+        }
+        assert_eq!(plain, "EPSON PJ");
     }
 
     #[test]
