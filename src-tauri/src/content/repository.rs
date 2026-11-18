@@ -230,28 +230,71 @@ pub fn entry_from_hymn(hymn: &Hymn) -> CatalogEntry {
     }
 }
 
+/// Lugares donde puede estar la carpeta de contenido.
+#[derive(Debug, Default)]
+pub struct ContentPlaces {
+    /// Carpeta elegida por el operador ("Elegir carpeta de contenido…").
+    pub configured: Option<PathBuf>,
+    /// Carpeta del ejecutable.
+    pub exe_dir: Option<PathBuf>,
+    /// Datos locales del programa (p. ej. `~/Library/Application Support/…`).
+    pub data_dir: Option<PathBuf>,
+    /// Recursos empaquetados por el instalador.
+    pub resource_dir: Option<PathBuf>,
+}
+
 /// Busca la carpeta de contenido en orden de prioridad:
 /// 1. variable `HIMNARIO_CONTENT_DIR` (diagnóstico y pruebas);
-/// 2. `content/` junto al ejecutable (distribución portátil);
-/// 3. recursos empaquetados por el instalador;
-/// 4. `content/` del repositorio en desarrollo.
-pub fn candidate_roots(resource_dir: Option<PathBuf>, exe_dir: Option<PathBuf>) -> Vec<PathBuf> {
+/// 2. la carpeta elegida por el operador;
+/// 3. `content/` junto al ejecutable (distribución portátil de Windows/Linux);
+/// 4. `content/` junto al `.app` (distribución portátil de macOS);
+/// 5. `content/` en los datos locales del programa;
+/// 6. recursos empaquetados por el instalador;
+/// 7. `content/` del repositorio en desarrollo.
+pub fn candidate_roots(places: ContentPlaces) -> Vec<PathBuf> {
     let mut roots = Vec::new();
     if let Ok(value) = std::env::var("HIMNARIO_CONTENT_DIR") {
         if !value.trim().is_empty() {
             roots.push(PathBuf::from(value));
         }
     }
-    if let Some(dir) = exe_dir {
+    if let Some(dir) = places.configured {
+        roots.push(dir.join("content"));
+        roots.push(dir);
+    }
+    if let Some(dir) = places.exe_dir {
+        roots.push(dir.join("content"));
+        if let Some(parent) = app_bundle_parent(&dir) {
+            roots.push(parent.join("content"));
+        }
+    }
+    if let Some(dir) = places.data_dir {
         roots.push(dir.join("content"));
     }
-    if let Some(dir) = resource_dir {
+    if let Some(dir) = places.resource_dir {
         roots.push(dir.join("content"));
     }
     if cfg!(debug_assertions) {
         roots.push(Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("content"));
     }
     roots
+}
+
+/// En macOS el ejecutable vive en `Nombre.app/Contents/MacOS`: la carpeta que
+/// contiene el `.app` equivale a "junto al ejecutable".
+pub fn app_bundle_parent(exe_dir: &Path) -> Option<PathBuf> {
+    let contents = exe_dir.parent()?;
+    let bundle = contents.parent()?;
+    let inside_bundle = exe_dir.file_name()? == "MacOS"
+        && contents.file_name()? == "Contents"
+        && bundle.extension().is_some_and(|extension| extension == "app");
+    inside_bundle.then(|| bundle.parent().map(Path::to_path_buf)).flatten()
+}
+
+/// Carpeta elegida por el operador: puede ser `content` misma o la que la
+/// contiene (p. ej. la carpeta del portátil).
+pub fn resolve_chosen(dir: &Path) -> Option<PathBuf> {
+    find_root(&[dir.to_path_buf(), dir.join("content")])
 }
 
 pub fn find_root(candidates: &[PathBuf]) -> Option<PathBuf> {
@@ -283,6 +326,46 @@ fn normalize_root(root: &Path) -> PathBuf {
 mod tests {
     use super::*;
     use std::io::Write;
+
+    #[test]
+    fn content_next_to_a_mac_app_is_found() {
+        let exe = Path::new("/Users/ana/Himnario/Himnario Adventista.app/Contents/MacOS");
+        assert_eq!(app_bundle_parent(exe), Some(PathBuf::from("/Users/ana/Himnario")));
+        assert_eq!(app_bundle_parent(Path::new("/Users/ana/Himnario")), None);
+        assert_eq!(app_bundle_parent(Path::new("/opt/Otra/Contents/MacOS")), None);
+    }
+
+    #[test]
+    fn chosen_folder_takes_priority_and_accepts_its_parent() {
+        let roots = candidate_roots(ContentPlaces {
+            configured: Some(PathBuf::from("/media/usb/Himnario")),
+            exe_dir: Some(PathBuf::from("/Apps/Himnario Adventista.app/Contents/MacOS")),
+            data_dir: Some(PathBuf::from("/datos")),
+            resource_dir: Some(PathBuf::from("/recursos")),
+        });
+        let expected: Vec<PathBuf> = [
+            "/media/usb/Himnario/content",
+            "/media/usb/Himnario",
+            "/Apps/Himnario Adventista.app/Contents/MacOS/content",
+            "/Apps/content",
+            "/datos/content",
+            "/recursos/content",
+        ]
+        .iter()
+        .map(PathBuf::from)
+        .collect();
+        // HIMNARIO_CONTENT_DIR (si está definida) va primero; el repositorio, al final.
+        let found: Vec<_> = roots.iter().filter(|root| expected.contains(root)).cloned().collect();
+        assert_eq!(found, expected);
+
+        let parent = std::env::temp_dir().join(format!("himnario-test-padre-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&parent);
+        fs::create_dir_all(parent.join("content").join("hymns")).unwrap();
+        assert_eq!(resolve_chosen(&parent), Some(normalize_root(&parent.join("content"))));
+        assert_eq!(resolve_chosen(&parent.join("content")), Some(normalize_root(&parent.join("content"))));
+        assert_eq!(resolve_chosen(&parent.join("otra")), None);
+        let _ = fs::remove_dir_all(&parent);
+    }
 
     fn temp_dir(name: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!(

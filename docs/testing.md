@@ -25,6 +25,9 @@ npm run test:all
 Marcar en cada sistema operativo y con el proyector real:
 
 - [ ] Instalar/copiar y abrir: audio detenido, proyección limpia, ningún himno sonando.
+- [ ] Portátil de Mac (`.app` + `content/` al lado): abre con el contenido. Descomprimido de un zip descargado y sin mover: si no lo encuentra, **Elegir carpeta de contenido…** lo resuelve.
+- [ ] Sin contenido: aparece la pantalla con **Elegir carpeta de contenido…**; una carpeta sin himnos muestra el error; la carpeta correcta (o la que la contiene) carga sin reiniciar y se recuerda.
+- [ ] Configuración → Información → **Cambiar carpeta…** a una USB: carga sin reiniciar. Desconectar la USB y reabrir: usa la que encuentre junto al programa.
 - [ ] Recién encendida la computadora, abrir con un solo Enter: la ventana aparece en pocos segundos. En el log, `Arranque: ventana visible a los … ms` y luego `[AUDIO] Salida lista a los … ms`.
 - [ ] Con el programa abierto, abrirlo otra vez: no se abre otra copia; la ventana existente pasa al frente (también si estaba minimizada).
 - [ ] P y F6 presentan en el monitor elegido y, presentando, cierran la proyección. F6 funciona con el cursor en el buscador; P no (escribe la letra).

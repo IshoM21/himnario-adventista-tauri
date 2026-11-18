@@ -228,6 +228,17 @@ impl<B: AudioBackend> Session<B> {
         self.cue = None;
     }
 
+    /// Otra carpeta de contenido: se suelta lo que estaba al aire o en espera
+    /// (sus pistas son de la carpeta anterior).
+    pub fn replace_content_root(&mut self, root: PathBuf) {
+        self.backend.unload();
+        self.on_air = None;
+        self.cue = None;
+        self.notice = None;
+        self.status = Status::Idle;
+        self.content_root = root;
+    }
+
     fn load_on_air(&mut self, hymn: Arc<Hymn>, preferred: TrackKind) -> AppResult<()> {
         self.notice = None;
         let timeline_end = hymn.slides.last().map(|slide| slide.end).unwrap_or(0.0);

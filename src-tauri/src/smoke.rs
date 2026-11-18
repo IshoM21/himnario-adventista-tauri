@@ -49,8 +49,7 @@ fn set_theme(app: &AppHandle, theme: crate::settings::Theme) {
 
 fn select(state: &AppState, id: &str) -> Result<(), String> {
     let hymn = state
-        .content
-        .as_ref()
+        .content()
         .ok_or("sin contenido")?
         .load(id)
         .map_err(|error| error.message)?;

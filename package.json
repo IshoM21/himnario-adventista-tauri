@@ -20,7 +20,9 @@
     "tauri:build:app": "tauri build --no-bundle",
     "package:portable": "node tools/package-portable.mjs",
     "tauri:build:windows": "PATH=\"/opt/homebrew/opt/llvm/bin:$PATH\" tauri build --no-bundle --runner cargo-xwin --target x86_64-pc-windows-msvc",
-    "package:portable:windows": "node tools/package-portable.mjs --target x86_64-pc-windows-msvc",
+    "package:portable:windows": "node tools/package-portable.mjs --target x86_64-pc-windows-msvc --zip",
+    "tauri:build:mac": "tauri build --bundles app,dmg",
+    "package:portable:mac": "node tools/package-portable.mjs --mac --zip",
     "backgrounds:import": "node tools/import-backgrounds.mjs"
   },
   "dependencies": {

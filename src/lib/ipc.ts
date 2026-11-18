@@ -58,6 +58,8 @@ export const ipc = {
   dismissNotice: () => invoke<PlaybackState>("dismiss_notice"),
 
   visuals: () => invoke<Visuals>("get_visuals"),
+  /** Abre el selector de carpeta; al elegir una válida, las ventanas se recargan. */
+  chooseContentFolder: () => invoke<string | null>("choose_content_folder"),
   monitors: () => invoke<MonitorList>("list_monitors"),
   audioDevices: () => invoke<AudioDevices>("list_audio_devices"),
   testAudioOutput: () => invoke<void>("test_audio_output"),

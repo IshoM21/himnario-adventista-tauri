@@ -26,8 +26,7 @@ where
 
 fn load_hymn(state: &AppState, id: &str) -> AppResult<Arc<Hymn>> {
     state
-        .content
-        .as_ref()
+        .content()
         .ok_or_else(|| AppError::content("El contenido no está disponible"))?
         .load(id)
 }

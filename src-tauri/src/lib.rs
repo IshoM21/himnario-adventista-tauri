@@ -16,15 +16,15 @@ mod smoke;
 mod state;
 
 use audio::RodioBackend;
-use content::repository::{candidate_roots, find_root};
+use content::repository::{candidate_roots, find_root, resolve_chosen, ContentPlaces};
 use content::ContentRepository;
 use playback::session::Session;
 use presentation::operator_window;
 use presentation::window::{self as projection_window, OPERATOR, PROJECTION};
-use state::{lock, AppPaths, AppState};
+use state::{lock, AppPaths, AppState, Library};
 use std::{
     path::{Path, PathBuf},
-    sync::{Arc, Mutex, OnceLock},
+    sync::{Arc, Mutex, OnceLock, RwLock},
     thread,
     time::{Duration, Instant},
 };
@@ -86,12 +86,23 @@ fn log_plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
         .build()
 }
 
-fn open_content(app: &tauri::App) -> (Option<Arc<ContentRepository>>, Option<String>) {
-    let resource_dir = app.path().resource_dir().ok();
-    let exe_dir = std::env::current_exe()
-        .ok()
-        .and_then(|path| path.parent().map(Path::to_path_buf));
-    let candidates = candidate_roots(resource_dir, exe_dir);
+/// Busca y abre el contenido (al iniciar y al elegir otra carpeta). Deja
+/// accesible para las imágenes solo la carpeta de fondos (lectura).
+pub(crate) fn load_library(app: &AppHandle, configured: Option<&str>) -> Library {
+    let configured = configured.map(PathBuf::from);
+    if let Some(dir) = &configured {
+        if resolve_chosen(dir).is_none() {
+            log::warn!("La carpeta de contenido elegida no está disponible: {}", dir.display());
+        }
+    }
+    let candidates = candidate_roots(ContentPlaces {
+        configured,
+        exe_dir: std::env::current_exe()
+            .ok()
+            .and_then(|path| path.parent().map(Path::to_path_buf)),
+        data_dir: app.path().app_local_data_dir().ok(),
+        resource_dir: app.path().resource_dir().ok(),
+    });
     let Some(root) = find_root(&candidates) else {
         let searched = candidates
             .iter()
@@ -99,18 +110,26 @@ fn open_content(app: &tauri::App) -> (Option<Arc<ContentRepository>>, Option<Str
             .collect::<Vec<_>>()
             .join("\n");
         log::error!("No se encontró contenido. Rutas revisadas:\n{searched}");
-        return (
-            None,
-            Some(format!("No se encontró la carpeta de contenido de los himnos. Rutas revisadas:\n{searched}")),
-        );
+        return Library {
+            error: Some(format!("No se encontró la carpeta de contenido de los himnos. Rutas revisadas:\n{searched}")),
+            ..Default::default()
+        };
     };
-    match ContentRepository::open(root) {
-        Ok(repository) => (Some(Arc::new(repository)), None),
+    let repository = match ContentRepository::open(root) {
+        Ok(repository) => repository,
         Err(error) => {
             log::error!("{error}");
-            (None, Some(error.message))
+            return Library { error: Some(error.message), ..Default::default() };
+        }
+    };
+    let backgrounds = repository.root().join("backgrounds");
+    if backgrounds.is_dir() {
+        if let Err(error) = app.asset_protocol_scope().allow_directory(&backgrounds, false) {
+            log::warn!("No se pudo habilitar la carpeta de fondos: {error}");
         }
     }
+    let visuals = content::visuals::load(repository.root());
+    Library { content: Some(Arc::new(repository)), error: None, visuals }
 }
 
 fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
@@ -120,53 +139,40 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         std::env::consts::OS,
         std::env::consts::ARCH
     );
-    let (content, content_error) = open_content(app);
-    log::info!("Arranque: contenido listo a los {} ms", startup_ms());
     let settings_path = app
         .path()
         .app_config_dir()
         .map(|dir| dir.join("settings.json"))
         .unwrap_or_else(|_| PathBuf::from("settings.json"));
     let loaded = settings::load(&settings_path);
+    let library = load_library(app.handle(), loaded.settings.content_dir.as_deref());
+    log::info!("Arranque: contenido listo a los {} ms", startup_ms());
     let mut warnings = Vec::new();
     if let Some(warning) = loaded.warning {
         warnings.push(warning);
     }
-    if let Some(content) = &content {
+    if let Some(content) = &library.content {
         warnings.extend(content.summary().warnings);
     }
 
-    let content_root = content
+    let content_root = library
+        .content
         .as_ref()
         .map(|content| content.root().to_path_buf())
         .unwrap_or_default();
-    let visuals = if content.is_some() {
-        // Solo la carpeta de fondos queda accesible para las imágenes (lectura).
-        let backgrounds = content_root.join("backgrounds");
-        if backgrounds.is_dir() {
-            if let Err(error) = app.asset_protocol_scope().allow_directory(&backgrounds, false) {
-                log::warn!("No se pudo habilitar la carpeta de fondos: {error}");
-            }
-        }
-        content::visuals::load(&content_root)
-    } else {
-        Default::default()
-    };
     let backend = RodioBackend::new(loaded.settings.audio.output.clone());
     let mut session = Session::new(backend, content_root.clone(), loaded.settings.audio.volume);
     // Pista inicial de la sesión; luego la elección del operador es "pegajosa".
     session.set_selected_track(loaded.settings.audio.preferred_track());
     let initial_settings = loaded.settings.clone();
     let paths = AppPaths {
-        content_root: content.as_ref().map(|_| content_root.display().to_string()),
+        content_root: None,
         settings_file: settings_path.display().to_string(),
         log_dir: app.path().app_log_dir().ok().map(|dir| dir.display().to_string()),
     };
 
     app.manage(AppState {
-        content,
-        content_error,
-        visuals,
+        library: RwLock::new(library),
         session: Mutex::new(session),
         settings: Mutex::new(loaded.settings),
         settings_path,
@@ -228,6 +234,7 @@ pub fn run() {
         // Debe registrarse primero: una segunda copia termina antes de crear ventanas.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| focus_operator(app)))
         .plugin(log_plugin())
+        .plugin(tauri_plugin_dialog::init())
         .setup(setup)
         .on_window_event(on_window_event)
         .invoke_handler(tauri::generate_handler![
@@ -239,6 +246,7 @@ pub fn run() {
             commands::content::get_hymn,
             commands::content::get_current_hymn,
             commands::content::get_visuals,
+            commands::content::choose_content_folder,
             commands::playback::get_playback,
             commands::playback::select_hymn,
             commands::playback::take_cue,

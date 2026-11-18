@@ -464,6 +464,16 @@ select {
   white-space: pre-wrap;
 }
 
+.fatal__error {
+  max-width: 60rem;
+  color: var(--danger-text);
+}
+
+.fatal__details summary {
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
 .fatal__hint {
   max-width: 60rem;
   color: var(--text-muted);

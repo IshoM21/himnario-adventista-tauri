@@ -131,6 +131,8 @@ docs/                       arquitectura, formato, compilación, pruebas, licenc
 npm run tauri:build                 # macOS (.app/.dmg) y Linux (.deb/.rpm/.AppImage) con contenido
 npm run tauri:build:app             # solo el ejecutable, sin instalador
 npm run package:portable            # ejecutable + content/ en release/ (recomendado en Windows)
+npm run tauri:build:mac             # macOS: .app/.dmg sin contenido (≈ 7 MB)
+npm run package:portable:mac        # macOS: .app + content/ al lado en release/ (+ .zip)
 ```
 
 Detalles por sistema, limitaciones de tamaño de los instaladores de Windows y
@@ -173,7 +175,7 @@ Formato: [docs/content-format.md](docs/content-format.md).
 
 | Síntoma | Qué hacer |
 |---|---|
-| "No se encontró el contenido" | Falta `content/` junto al ejecutable o en los recursos. En desarrollo: `npm run content:build`. |
+| "No se encontró el contenido" | Copiar `content/` junto al ejecutable (en Mac, junto al `.app`) o usar **Elegir carpeta de contenido…**. La misma carpeta sirve en Windows, Mac y Linux. En desarrollo: `npm run content:build`. |
 | "Sin audio: la salida «…» no está disponible" | La salida elegida en Configuración → Audio no está conectada. La app nunca cambia sola a otra salida (laptop, proyector): reintenta cada 2 s y vuelve a sonar al reconectarla. **Elegir salida** permite usar otra. |
 | Suena por el proyector o la laptop | En Configuración → Audio elegir la mezcladora/bocinas como salida fija; el Himnario la usará aunque Windows cambie la predeterminada. Revisar también el Mezclador de volumen de Windows. |
 | La proyección no aparece | **Recuperar ventana**. Luego elegir el monitor y **Presentar**. |

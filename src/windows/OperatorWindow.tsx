@@ -14,11 +14,32 @@ import { getState, run, showToast, useAppStore } from "../stores/appStore";
 import type { CatalogSummary } from "../types/domain";
 
 function ContentMissing({ message }: { message: string }) {
+  const [error, setError] = useState<string | null>(null);
+  const [choosing, setChoosing] = useState(false);
+  // Al elegir una carpeta válida, Rust recarga la ventana con el contenido.
+  const choose = async () => {
+    setChoosing(true);
+    setError(null);
+    try {
+      await ipc.chooseContentFolder();
+    } catch (reason) {
+      setError(errorMessage(reason));
+    } finally {
+      setChoosing(false);
+    }
+  };
   return (
     <main className="fatal">
       <h1>{t("contentMissingTitle")}</h1>
       <p>{t("contentMissingHint")}</p>
-      <pre>{message}</pre>
+      <button type="button" className="button button--primary" disabled={choosing} onClick={() => void choose()}>
+        {t("contentChoose")}
+      </button>
+      {error ? <p className="fatal__error">{error}</p> : null}
+      <details className="fatal__details">
+        <summary>{t("contentMissingDetails")}</summary>
+        <pre>{message}</pre>
+      </details>
     </main>
   );
 }

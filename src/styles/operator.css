@@ -1358,6 +1358,11 @@
   color: var(--text-faint);
 }
 
+.about__action {
+  display: block;
+  margin-top: 0.5rem;
+}
+
 .about code {
   display: block;
   margin-top: 0.15rem;

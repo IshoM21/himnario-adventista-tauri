@@ -277,6 +277,8 @@ pub struct Settings {
     pub projection: ProjectionSettings,
     pub appearance: AppearanceSettings,
     pub operator: OperatorSettings,
+    /// Carpeta de contenido elegida por el operador (si no, se busca sola).
+    pub content_dir: Option<String>,
 }
 
 impl Default for Settings {
@@ -290,6 +292,7 @@ impl Default for Settings {
             projection: ProjectionSettings::default(),
             appearance: AppearanceSettings::default(),
             operator: OperatorSettings::default(),
+            content_dir: None,
         }
     }
 }
@@ -344,6 +347,11 @@ impl Settings {
                 self.audio.output = OutputPreference::System;
             }
         }
+        self.content_dir = self
+            .content_dir
+            .take()
+            .map(|dir| dir.trim().to_string())
+            .filter(|dir| !dir.is_empty() && dir.len() <= 4096);
         let a = &mut self.appearance;
         a.font_weight = a.font_weight.clamp(300, 900);
         a.max_font_size = clamp_f32(a.max_font_size, 0.03, 0.2, defaults.max_font_size);

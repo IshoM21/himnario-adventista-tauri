@@ -18,6 +18,8 @@ tauri = { version = "2.11", features = ["protocol-asset"] }
 tauri-plugin-log = "2"
 # Una sola copia del programa: abrirlo otra vez trae al frente la ventana.
 tauri-plugin-single-instance = "2"
+# Selector de carpeta del contenido (se usa solo desde Rust).
+tauri-plugin-dialog = "2"
 log = "0.4"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

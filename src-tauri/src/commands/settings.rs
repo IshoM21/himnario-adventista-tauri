@@ -51,7 +51,10 @@ pub fn reset_settings(app: AppHandle, state: State<'_, AppState>) -> AppResult<S
         let monitor = current.projection.monitor.clone();
         // La salida de audio es parte del equipo, como el monitor: se conserva.
         let output = current.audio.output.clone();
+        // La carpeta de contenido también es del equipo.
+        let content_dir = current.content_dir.clone();
         *current = Settings::default();
+        current.content_dir = content_dir;
         current.operator = operator;
         current.projection.monitor = monitor;
         current.audio.output = output;

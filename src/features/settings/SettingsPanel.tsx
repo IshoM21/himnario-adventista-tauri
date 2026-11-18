@@ -130,6 +130,7 @@ export function SettingsPanel({ catalog, section, onClose }: SettingsPanelProps)
   const version = useAppStore((s) => s.version);
   const paths = useAppStore((s) => s.paths);
   const library = useAppStore((s) => s.library);
+  const playing = useAppStore((s) => s.playback?.status === "playing");
   const [draft, setDraft] = useState<Settings | null>(saved);
   const [confirmReset, setConfirmReset] = useState(false);
   const [tab, setTab] = useState<SettingsSection>(section ?? lastTab);
@@ -449,6 +450,15 @@ export function SettingsPanel({ catalog, section, onClose }: SettingsPanelProps)
                   <dd>
                     {t("contentStats", { total: catalog.total, reviewed: catalog.reviewed, drafts: catalog.drafts })}
                     <code>{catalog.contentRoot}</code>
+                    <button
+                      type="button"
+                      className="button about__action"
+                      disabled={playing}
+                      title={playing ? t("contentChangeBusy") : t("contentChangeTitle")}
+                      onClick={() => void run(() => ipc.chooseContentFolder())}
+                    >
+                      {t("contentChange")}
+                    </button>
                   </dd>
                 </>
               ) : null}

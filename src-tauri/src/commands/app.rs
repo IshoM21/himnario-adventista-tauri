@@ -38,9 +38,12 @@ pub fn get_bootstrap(window: tauri::WebviewWindow, app: AppHandle) -> Bootstrap 
         snapshot,
         hymn,
         settings: state.settings_snapshot(),
-        content_error: state.content_error.clone(),
+        content_error: state.content_error(),
         warnings: state.startup_warnings.clone(),
-        paths: state.paths.clone(),
+        paths: AppPaths {
+            content_root: state.content().map(|content| content.root().display().to_string()),
+            ..state.paths.clone()
+        },
     };
     log::info!("Arranque entregado a la ventana {}", window.label());
     bootstrap

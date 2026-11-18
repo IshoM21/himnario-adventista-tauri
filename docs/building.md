@@ -28,9 +28,22 @@ Los audios son archivos normales en `content/audio`, no están dentro del binari
 ## macOS (Apple Silicon)
 
 ```sh
-npm run tauri:build                        # .app y .dmg
-npm run tauri:build -- --bundles app       # solo .app (más rápido)
+npm run tauri:build:mac                    # .app y .dmg ligeros (≈ 7 MB), SIN contenido
+npm run package:portable:mac               # → release/himnario-adventista-macos-arm64/ (+ .zip)
+npm run tauri:build                        # .app y .dmg CON el contenido adentro (≈ 3.3 GB)
 ```
+
+Recomendado: la **distribución portátil**, igual que en Windows: carpeta con
+`Himnario Adventista.app` y `content/` a su lado (la misma carpeta `content`
+sirve en Windows, macOS y Linux). El `.zip` se arma con `ditto` para conservar
+el paquete `.app`.
+
+*App Translocation:* si el `.app` viene de un zip descargado (con la marca de
+cuarentena) y no se movió con Finder, macOS lo ejecuta desde una carpeta
+temporal y no ve `content/` a su lado. Mover la carpeta completa a otro lugar
+con Finder lo resuelve; si no, el programa ofrece **Elegir carpeta de
+contenido…**, o se puede copiar `content/` a
+`~/Library/Application Support/org.himnario.desktop/`.
 
 Salida: `src-tauri/target/release/bundle/{macos,dmg}/`. El binario queda con
 firma ad-hoc; en otra Mac, Gatekeeper pedirá abrirlo con clic derecho → Abrir
@@ -83,8 +96,7 @@ Compilar y armar la carpeta portátil:
 
 ```sh
 npm run tauri:build:windows           # → src-tauri/target/x86_64-pc-windows-msvc/release/himnario-adventista.exe
-npm run package:portable:windows      # → release/himnario-adventista-windows-x64/
-cd release && zip -0 -r himnario-adventista-windows-x64.zip himnario-adventista-windows-x64
+npm run package:portable:windows      # → release/himnario-adventista-windows-x64/ (+ .zip)
 ```
 
 El `.exe` solo importa DLLs del sistema (UCRT `api-ms-win-crt-*`, incluidas
@@ -97,13 +109,24 @@ Alternativa con instalador: generar el instalador **sin** contenido
 
 ## Distribución portátil en cualquier sistema
 
-`npm run package:portable` funciona igual en Linux y macOS. La app busca el
-contenido en este orden:
+`npm run package:portable` funciona igual en Linux (`package:portable:mac` en
+macOS). La app busca el contenido en este orden:
 
 1. `HIMNARIO_CONTENT_DIR` (variable de entorno);
-2. `content/` junto al ejecutable;
-3. recursos del paquete (`.app`, `.deb`, AppImage…);
-4. `content/` del repositorio (solo desarrollo).
+2. la carpeta elegida con **Elegir carpeta de contenido…** (`contentDir` en
+   `settings.json`; se acepta `content` o la carpeta que la contiene);
+3. `content/` junto al ejecutable (Windows, Linux);
+4. `content/` junto al `.app` (macOS);
+5. `content/` en los datos locales del programa: Windows
+   `%LOCALAPPDATA%\org.himnario.desktop\content`, macOS
+   `~/Library/Application Support/org.himnario.desktop/content`, Linux
+   `~/.local/share/org.himnario.desktop/content`;
+6. recursos del paquete (`.app`, `.deb`, AppImage…);
+7. `content/` del repositorio (solo desarrollo).
+
+Si no lo encuentra, muestra los lugares revisados y el botón **Elegir carpeta
+de contenido…**. En Configuración → Información, **Cambiar carpeta…** usa otra
+(p. ej. en una USB) sin reiniciar.
 
 ## Integración continua
 

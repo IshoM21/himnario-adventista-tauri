@@ -225,7 +225,12 @@ export const es = {
   // Errores
   contentMissingTitle: "No se encontró el contenido de los himnos",
   contentMissingHint:
-    "La aplicación no puede funcionar sin la carpeta «content». Reinstale la aplicación o ejecute «npm run content:build» en desarrollo.",
+    "Copie la carpeta «content» junto al programa (en Mac, junto a «Himnario Adventista.app») y vuelva a abrirlo, o indique dónde está.",
+  contentMissingDetails: "Lugares revisados",
+  contentChoose: "Elegir carpeta de contenido…",
+  contentChange: "Cambiar carpeta…",
+  contentChangeTitle: "Usar otra carpeta «content» (p. ej. en una USB o en Documentos)",
+  contentChangeBusy: "Detenga el himno para cambiar la carpeta de contenido",
   unexpectedError: "Ocurrió un error inesperado",
   reload: "Recargar ventana",
   logHint:

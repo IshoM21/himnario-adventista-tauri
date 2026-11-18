@@ -231,6 +231,8 @@ export interface Settings {
     recentHymnIds: string[];
     compactWindow: { x: number; y: number; width: number; height: number; maximized: boolean } | null;
   };
+  /** Carpeta de contenido elegida por el operador (si no, se busca sola). */
+  contentDir: string | null;
 }
 
 export interface AppPaths {

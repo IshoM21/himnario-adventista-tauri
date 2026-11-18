@@ -8,7 +8,7 @@ use crate::settings::{self, Settings};
 use serde::Serialize;
 use std::{
     path::PathBuf,
-    sync::{Arc, Mutex, MutexGuard},
+    sync::{Arc, Mutex, MutexGuard, RwLock},
     thread::Thread,
 };
 
@@ -20,10 +20,16 @@ pub struct AppPaths {
     pub log_dir: Option<String>,
 }
 
-pub struct AppState {
+/// Contenido cargado. Se reemplaza entero al elegir otra carpeta.
+#[derive(Default)]
+pub struct Library {
     pub content: Option<Arc<ContentRepository>>,
-    pub content_error: Option<String>,
+    pub error: Option<String>,
     pub visuals: Visuals,
+}
+
+pub struct AppState {
+    pub library: RwLock<Library>,
     pub session: Mutex<Session<RodioBackend>>,
     pub settings: Mutex<Settings>,
     pub settings_path: PathBuf,
@@ -44,6 +50,26 @@ pub fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 impl AppState {
+    fn library(&self) -> std::sync::RwLockReadGuard<'_, Library> {
+        self.library.read().unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    pub fn content(&self) -> Option<Arc<ContentRepository>> {
+        self.library().content.clone()
+    }
+
+    pub fn content_error(&self) -> Option<String> {
+        self.library().error.clone()
+    }
+
+    pub fn visuals(&self) -> Visuals {
+        self.library().visuals.clone()
+    }
+
+    pub fn replace_library(&self, library: Library) {
+        *self.library.write().unwrap_or_else(|poisoned| poisoned.into_inner()) = library;
+    }
+
     pub fn session(&self) -> MutexGuard<'_, Session<RodioBackend>> {
         lock(&self.session)
     }
