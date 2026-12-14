@@ -51,12 +51,12 @@ export function ProjectionWindow() {
   const { width, height } = useWindowSize();
   const cursorVisible = useAutoHideCursor();
 
-  useGlobalShortcuts({
-    ...playbackShortcuts,
-    onEscape: () => {
-      if (presenting) void run(() => ipc.exitPresentation());
-    },
-  });
+  // P, F6 y Escape cierran la proyección también cuando ella tiene el teclado
+  // (con una sola pantalla el operador está minimizado).
+  const close = () => {
+    if (presenting) void run(() => ipc.hideProjection());
+  };
+  useGlobalShortcuts({ ...playbackShortcuts, onPresentation: close, onEscape: close });
 
   const library = useAppStore((state) => state.library);
   const view = useMemo(

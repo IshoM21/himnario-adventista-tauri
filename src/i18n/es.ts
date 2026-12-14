@@ -220,7 +220,7 @@ export const es = {
   kbStop: "Detener",
   kbPresentation: "Presentar / cerrar proyección",
   kbSearch: "Buscar (también al escribir un número)",
-  kbEscape: "Salir del buscador / de pantalla completa",
+  kbEscape: "Salir del buscador / cerrar la proyección",
 
   // Errores
   contentMissingTitle: "No se encontró el contenido de los himnos",

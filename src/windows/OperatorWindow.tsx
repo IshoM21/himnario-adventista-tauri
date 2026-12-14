@@ -95,7 +95,7 @@ export function OperatorWindow() {
     onPresentation: settingsOpen ? undefined : togglePresentation,
     onEscape: () => {
       if (settingsOpen) setSettingsOpen(false);
-      else if (getState().projection?.presenting) void run(() => ipc.exitPresentation());
+      else if (getState().projection?.presenting) void run(() => ipc.hideProjection());
     },
   });
 

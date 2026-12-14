@@ -2,6 +2,9 @@
 //! `HIMNARIO_SMOKE=1 npm run tauri:dev`. Ejecuta sobre el motor real (audio,
 //! eventos y ambas ventanas) la secuencia típica de un culto y registra cada
 //! paso en el log con el prefijo `SMOKE`. Nunca se compila en release.
+//!
+//! `HIMNARIO_SMOKE=windows` prueba solo las ventanas: proyectar en la pantalla
+//! del operador (se minimiza y vuelve igual) y en otra, si hay (no se toca).
 
 use crate::content::TrackKind;
 use crate::playback::publisher::publish;
@@ -64,7 +67,88 @@ fn wait(seconds: f64) {
     thread::sleep(Duration::from_secs_f64(seconds));
 }
 
+fn window_state(app: &AppHandle, moment: &str) {
+    let get = |label| app.get_webview_window(label);
+    let (Some(operator), Some(projection)) = (get(window::OPERATOR), get(window::PROJECTION)) else {
+        return;
+    };
+    let snapshot = app.state::<AppState>().session().snapshot();
+    log::info!(
+        "SMOKE ventanas {moment}: operador[min={:?} foco={:?} pos={:?} tam={:?}] proyección[visible={:?} foco={:?} tam={:?}] comparte={} audio={:?} pos={:.1} slide={:?}",
+        operator.is_minimized().ok(),
+        operator.is_focused().ok(),
+        operator.outer_position().ok().map(|p| (p.x, p.y)),
+        operator.inner_size().ok().map(|s| (s.width, s.height)),
+        projection.is_visible().ok(),
+        projection.is_focused().ok(),
+        projection.inner_size().ok().map(|s| (s.width, s.height)),
+        window::status(app).shares_operator_monitor,
+        snapshot.status,
+        snapshot.position,
+        snapshot.current_slide,
+    );
+}
+
+/// En cada presentación espera 12 s por si se cierra con el teclado (P).
+fn windows(app: &AppHandle) {
+    log::info!("SMOKE ventanas inicio");
+    // Algunas salidas tardan en responder la primera vez.
+    for _ in 0..45 {
+        let snapshot = app.state::<AppState>().session().snapshot();
+        if snapshot.audio_output && !snapshot.audio_opening {
+            break;
+        }
+        wait(1.0);
+    }
+    step(app, "volumen", |s| {
+        s.session().set_volume(0.05);
+        Ok(())
+    });
+    step(app, "seleccionar", |s| select(s, "001"));
+    step(app, "play", |s| s.session().play().map_err(|e| e.message));
+    step(app, "seek-20", |s| s.session().seek(20.0).map_err(|e| e.message));
+    let monitors = window::list_monitors(app);
+    let own = app
+        .get_webview_window(window::OPERATOR)
+        .and_then(|operator| operator.current_monitor().ok().flatten())
+        .map(|monitor| (monitor.position().x, monitor.position().y));
+    let (shared, other): (Vec<_>, Vec<_>) = monitors.into_iter().partition(|m| Some((m.x, m.y)) == own);
+    for (name, monitor) in [("misma", shared.first()), ("maximizada", shared.first()), ("otra", other.first())] {
+        let Some(monitor) = monitor else { continue };
+        let Some(operator) = app.get_webview_window(window::OPERATOR) else { return };
+        let _ = if name == "maximizada" { operator.maximize() } else { operator.unmaximize() };
+        wait(1.0);
+        window_state(app, &format!("{name}: antes"));
+        step(app, "presentar", |_| window::present(app, &monitor.id).map(|_| ()).map_err(|e| e.message));
+        wait(3.0);
+        window_state(app, &format!("{name}: presentando"));
+        wait(9.0);
+        window_state(app, &format!("{name}: tras 12 s"));
+        if window::status(app).presenting {
+            log::info!("SMOKE ventanas {name}: no hubo tecla; se cierra por comando");
+            step(app, "cerrar", |_| window::hide(app).map(|_| ()).map_err(|e| e.message));
+        } else {
+            log::info!("SMOKE ventanas {name}: cerrada con el teclado");
+        }
+        wait(2.0);
+        window_state(app, &format!("{name}: cerrada"));
+    }
+    step(app, "mostrar-ventana", |_| window::show(app).map(|_| ()).map_err(|e| e.message));
+    wait(1.5);
+    window_state(app, "modo ventana");
+    step(app, "ocultar-ventana", |_| window::hide(app).map(|_| ()).map_err(|e| e.message));
+    step(app, "detener", |s| s.session().stop().map_err(|e| e.message));
+    log::info!("SMOKE ventanas fin");
+}
+
 pub fn spawn(app: AppHandle) {
+    if std::env::var("HIMNARIO_SMOKE").ok().as_deref() == Some("windows") {
+        let _ = thread::Builder::new().name("smoke".into()).spawn(move || {
+            wait(4.0);
+            windows(&app);
+        });
+        return;
+    }
     if std::env::var("HIMNARIO_SMOKE").ok().as_deref() != Some("1") {
         return;
     }

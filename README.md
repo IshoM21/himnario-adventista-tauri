@@ -31,7 +31,7 @@ content/                catálogo, 613 documentos hymn.json y 1226 pistas de aud
 | Inicio · S | Desde el inicio · Detener |
 | P · F6 | Presentar / cerrar proyección (F6 funciona también desde el buscador) |
 | 0–9, `/`, Ctrl/Cmd + K | Buscar |
-| Esc | Salir del buscador o de pantalla completa |
+| Esc | Salir del buscador o cerrar la proyección |
 
 **Salida de audio:** en Configuración → Audio se elige por dónde suena el
 Himnario: la predeterminada del sistema o un dispositivo fijo (p. ej. la
@@ -158,7 +158,13 @@ etc.): [docs/testing.md](docs/testing.md).
 4. Si el monitor se desconecta, la proyección vuelve sola a la pantalla
    principal en modo ventana; el audio no se detiene.
 
-Con un solo monitor se puede probar con **Mostrar ventana** (modo ventana).
+### Un solo monitor
+
+Si la proyección usa la misma pantalla que el operador (un solo monitor, o el
+proyector en modo «duplicar»), al presentar el operador se minimiza (en Mac
+queda detrás) y el teclado pasa a la proyección. **P**, **F6** o **Esc** la
+cierran y devuelven el operador como estaba; el audio no se detiene. Con Alt+Tab
+(Cmd+` en Mac) se puede volver al operador sin cerrar la proyección.
 
 ## Contenido y calidad
 

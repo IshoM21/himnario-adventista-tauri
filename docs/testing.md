@@ -31,6 +31,10 @@ Marcar en cada sistema operativo y con el proyector real:
 - [ ] Recién encendida la computadora, abrir con un solo Enter: la ventana aparece en pocos segundos. En el log, `Arranque: ventana visible a los … ms` y luego `[AUDIO] Salida lista a los … ms`.
 - [ ] Con el programa abierto, abrirlo otra vez: no se abre otra copia; la ventana existente pasa al frente (también si estaba minimizada).
 - [ ] P y F6 presentan en el monitor elegido y, presentando, cierran la proyección. F6 funciona con el cursor en el buscador; P no (escribe la letra).
+- [ ] P, F6 y Esc cierran la proyección también tras hacer clic en ella (con uno y con dos monitores).
+- [ ] Un solo monitor (o proyector en «duplicar»): al presentar se ve solo la letra, sin hacer clic funcionan ← → y Espacio, y P devuelve el operador con el mismo tamaño (probar también maximizado y en vista compacta).
+- [ ] Un solo monitor, presentando: Alt+Tab muestra el operador encima de la letra; Alt+F4 en la proyección devuelve el operador; la letra sigue avanzando con el operador minimizado.
+- [ ] Dos monitores: al presentar en el proyector el operador no se minimiza y conserva el teclado.
 - [ ] Buscar `001`, Enter: queda "Listo", no suena. Espacio: suena.
 - [ ] Buscar por título sin tildes (`jardin oracion`) y por letra (`sublime gracia`).
 - [ ] Play / Pausa varias veces.
@@ -42,6 +46,7 @@ Marcar en cada sistema operativo y con el proyector real:
 - [ ] Ocultar letra (L): queda el fondo; el audio sigue.
 - [ ] Elegir otro himno mientras suena: aparece "Preparado"; el actual no se corta. "Cambiar ahora".
 - [ ] Presentar en el proyector: pantalla completa, sin bordes ni puntero, sin controles.
+- [ ] La proyección aparece ya en pantalla completa y desaparece de golpe: no se ve crecer ni achicarse (varias veces seguidas, también tras usar **Mostrar ventana**).
 - [ ] Cambiar de monitor de presentación.
 - [ ] Desconectar el proyector presentando: la proyección vuelve a la pantalla principal, aviso visible, sin crash, audio continúa.
 - [ ] Reconectar y volver a presentar.
