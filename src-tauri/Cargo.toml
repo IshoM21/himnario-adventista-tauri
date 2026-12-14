@@ -2,7 +2,8 @@
 name = "himnario-desktop"
 version = "1.0.0"
 description = "Himnario Adventista Desktop"
-authors = ["Himnario Adventista Desktop"]
+authors = ["CodigoMoo"]
+license = "MIT"
 edition = "2021"
 rust-version = "1.82"
 

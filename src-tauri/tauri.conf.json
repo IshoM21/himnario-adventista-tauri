@@ -63,7 +63,7 @@
     "category": "Music",
     "shortDescription": "Himnario Adventista: audio y letras sincronizadas para proyección.",
     "longDescription": "Reproduce los himnos con audio cantado o instrumental y proyecta la letra sincronizada en una segunda pantalla. Funciona sin conexión a Internet.",
-    "copyright": "",
+    "copyright": "© 2026 CodigoMoo · Licencia MIT",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

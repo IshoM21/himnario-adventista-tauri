@@ -2,6 +2,8 @@
   "name": "himnario-desktop",
   "version": "1.0.0",
   "private": true,
+  "license": "MIT",
+  "author": "CodigoMoo",
   "type": "module",
   "description": "Himnario Adventista Desktop: reproducción y proyección de himnos (Tauri 2 + React + Rust).",
   "scripts": {

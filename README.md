@@ -162,14 +162,22 @@ Con un solo monitor se puede probar con **Mostrar ventana** (modo ventana).
 
 ## Contenido y calidad
 
-- 5 himnos provienen de la revisión humana del pipeline (001, 021, 041, 479 y
-  384, este último aún como borrador del pipeline).
-- 608 son **borradores automáticos**: tiempos del detector de escenas y letra
-  del catálogo alineada con OCR. Se muestran con la etiqueta **Borrador**.
-- La revisión continúa en la mesa del pipeline (`sandbox/03-slide-detector`,
-  `npm run review`). Tras aprobar himnos: `npm run content:build`.
+- Los 613 himnos están revisados: letra, pantallas y tiempos comparados con el
+  himnario con partituras y con el video original. El 479 no tiene video propio
+  y se validó con el audio cantado.
+- Las correcciones se hacen en la mesa del pipeline (`sandbox/03-slide-detector`,
+  fuera de este repositorio) y se incorporan con `npm run content:build`.
+- Un himno sin revisar se mostraría con la etiqueta **Borrador**.
 
 Formato: [docs/content-format.md](docs/content-format.md).
+
+## Licencia
+
+El código del programa se distribuye bajo la [licencia MIT](LICENSE)
+(© 2026 CodigoMoo). La licencia **no cubre el contenido** (letras, audio de los
+himnos ni imágenes de fondo de la carpeta `content/`), que tiene sus propios
+derechos y no forma parte de este repositorio. Licencias de los componentes de
+terceros: [docs/licenses.md](docs/licenses.md).
 
 ## Solución de problemas
 
